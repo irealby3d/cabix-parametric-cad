@@ -236,3 +236,20 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .cad-canvas{cursor:grab;touch-action:none}
 .cad-canvas:active{cursor:grabbing}
 @media(max-width:540px){.module-tree-actions{flex-wrap:wrap}.assembly-controls button{width:24px;height:25px}}
+
+.import-button{border-color:#4c8391!important;color:#b6eaf0!important}
+.import-summary{display:flex;flex-direction:column;gap:5px;margin:10px 0;padding:10px;border:1px solid #2b424c;border-radius:4px;background:#13222b}
+.import-summary strong{color:#dce9ed;font-size:10px}
+.import-summary small{color:#8ea4ae;font-size:8px;line-height:1.45}
+.import-panel-list{display:flex;flex-direction:column;gap:4px;margin-top:12px}
+.import-panel-list>small,.import-panel-detail>small{color:#718994;font-size:8px;letter-spacing:.12em;margin-bottom:3px}
+.import-panel-list button{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px;border:1px solid #2b3d47;border-radius:4px;background:#111e27;color:#b9cbd1;text-align:left}
+.import-panel-list button.active{border-color:#5a9eab;background:#1a3540}
+.import-panel-list button span{display:flex;flex-direction:column;gap:4px;min-width:0}
+.import-panel-list button strong{font-size:8px;color:#dce9ed}
+.import-panel-list button small{font-size:7px;color:#8399a4}
+.import-panel-list button em{flex:0 0 auto;color:#96cbd4;font-size:7px;font-style:normal}
+.import-panel-detail{display:flex;flex-direction:column;gap:7px;margin-top:12px;padding:10px;border:1px solid #314751;border-radius:4px;background:#0e1b23}
+.import-panel-detail strong{color:#bde6eb;font-size:9px}
+.import-panel-detail span{color:#91a6af;font-size:8px;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:540px){.import-button{display:inline-flex}.import-panel-list button{min-height:38px}}
