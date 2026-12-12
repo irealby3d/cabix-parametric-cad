@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { buildBaseCabinet, type BaseCabinetInput } from "@cabix/core";
 import CadViewport from "./CadViewport";
 
@@ -28,18 +28,59 @@ export default function App() {
   const [bottomTab, setBottomTab] = useState<"parts" | "summary">("parts");
   const [selectedPart, setSelectedPart] = useState<string | null>(null);
   const [status, setStatus] = useState("O‘zgarishlar saqlanmagan");
+  const [modules, setModules] = useState([{ id: "K01", name: "Korpus 01", x: 0, z: 0 }]);
+  const [activeModuleId, setActiveModuleId] = useState("K01");
+  const activeModule = modules.find(module => module.id === activeModuleId) ?? modules[0];
   const result = useMemo(() => buildBaseCabinet(input), [input.widthMm, input.heightMm, input.depthMm, input.boardThicknessMm, input.backThicknessMm, input.shelfCount]);
   const finish = finishes.find(f => f.id === finishId) ?? finishes[0];
   const change = (key: Key, value: number) => { setInput(v => ({ ...v, [key]: value })); setStatus("Saqlanmagan o‘zgarishlar"); };
   const setWidth = (width: number) => change("widthMm", width);
+  const assemblyParts = result.ok ? modules.flatMap(module => result.parts.map(part => ({
+    ...part, id: module.id + ":" + part.id, label: module.name + " · " + part.label,
+    positionMm: { x: part.positionMm.x + module.x, y: part.positionMm.y, z: part.positionMm.z + module.z },
+  }))) : [];
+  const assemblyWidth = Math.max(input.widthMm, ...modules.map(module => module.x + input.widthMm));
+  const assemblyDepth = Math.max(input.depthMm, ...modules.map(module => module.z + input.depthMm));
+  const addModule = () => {
+    if (modules.length >= 12) return;
+    const number = Math.max(0, ...modules.map(module => Number(module.id.slice(1)) || 0)) + 1;
+    const id = "K" + String(number).padStart(2, "0");
+    const x = Math.max(0, ...modules.map(module => module.x + input.widthMm + 2));
+    setModules(current => [...current, { id, name: "Korpus " + String(number).padStart(2, "0"), x, z: 0 }]);
+    setActiveModuleId(id); setLeftTab("project"); setStatus("Saqlanmagan o‘zgarishlar");
+  };
+  const removeModule = (id: string) => {
+    if (modules.length <= 1) return;
+    const next = modules.filter(module => module.id !== id);
+    setModules(next);
+    if (activeModuleId === id) setActiveModuleId(next[0].id);
+    setStatus("Saqlanmagan o‘zgarishlar");
+  };
+  const arrangeModules = () => {
+    setModules(current => [...current].sort((a,b) => a.x-b.x).map((module,index) => ({ ...module, x:index*(input.widthMm+2), z:0 })));
+    setStatus("Modullar tekis joylashtirildi");
+  };
+  const handleModuleMove = useCallback((id: string, x: number, z: number) => {
+    setModules(current => {
+      const others = current.filter(module => module.id !== id);
+      let sx = Math.max(0,x), sz = Math.max(0,z), best = 70;
+      for (const other of others) for (const candidate of [other.x+input.widthMm+2,Math.max(0,other.x-input.widthMm-2)]) {
+        const distance = Math.hypot(candidate-sx,sz);
+        if (distance < best) { best=distance; sx=candidate; sz=other.z; }
+      }
+      sx=Math.round(sx/10)*10; sz=Math.round(sz/10)*10;
+      return current.map(module => module.id===id ? {...module,x:sx,z:sz} : module);
+    });
+    setStatus("Modul joylashuvi yangilandi");
+  },[input.widthMm]);
   const save = () => {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ format: "cabix-project", version: 1, name: "Oshxona loyihasi", updatedAt: new Date().toISOString(), module: "base-carcass-001", input, finishId }));
+      localStorage.setItem(STORE, JSON.stringify({ format: "cabix-project", version: 1, name: "Oshxona loyihasi", updatedAt: new Date().toISOString(), module: "base-carcass-001", input, finishId, modules }));
       setStatus("Brauzerda saqlandi");
     } catch { setStatus("Saqlash imkonsiz — brauzer xotirasini tekshiring"); }
   };
   const exportJson = () => {
-    const payload = { format: "cabix-project", version: 1, name: "Oshxona loyihasi", exportedAt: new Date().toISOString(), module: "base-carcass-001", input, finish, parts: result.ok ? result.parts : [] };
+    const payload = { format: "cabix-project", version: 1, name: "Oshxona loyihasi", exportedAt: new Date().toISOString(), module: "base-carcass-001", input, finish, modules, parts: assemblyParts };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = "cabix-oshxona-loyihasi.json"; a.click(); URL.revokeObjectURL(url);
@@ -50,12 +91,12 @@ export default function App() {
     <header className="topbar">
       <div className="brand"><div className="brand-mark">C</div><div><strong>CABIX</strong><small>FURNITURE WORKSPACE</small></div><i className="header-divider" /><div className="project"><small>LOYIHA</small><strong>Oshxona loyihasi <span>⌄</span></strong></div></div>
       <div className="top-status"><i /> Parametrik dvigatel faol <b /> <span>{status}</span></div>
-      <div className="actions"><button className="btn ghost" onClick={() => { setInput(initial); setFinishId("oak"); setSelectedPart(null); setStatus("Saqlanmagan o‘zgarishlar"); }}>Qayta tiklash</button><button className="btn ghost" onClick={exportJson}><Glyph>⇩</Glyph> JSON eksport</button><button className="btn primary" onClick={save}><Glyph>▣</Glyph> Saqlash</button></div>
+      <div className="actions"><button className="btn ghost" onClick={() => { setInput(initial); setFinishId("oak"); setModules([{ id: "K01", name: "Korpus 01", x: 0, z: 0 }]); setActiveModuleId("K01"); setSelectedPart(null); setStatus("Saqlanmagan o‘zgarishlar"); }}>Qayta tiklash</button><button className="btn ghost" onClick={exportJson}><Glyph>⇩</Glyph> JSON eksport</button><button className="btn primary" onClick={save}><Glyph>▣</Glyph> Saqlash</button></div>
     </header>
 
     <nav className="toolbar">
       <div className="tool-group"><button className="tool active"><Glyph>↖</Glyph> Tanlash</button><button className="tool"><Glyph>⌗</Glyph> O‘lchov</button><button className="tool"><Glyph>◉</Glyph> Ko‘rinish</button></div>
-      <div className="toolbar-context"><small>FAOL MODUL</small><b>›</b><strong>Pastki shkaf · Korpus 01</strong><span>{input.widthMm} × {input.heightMm} × {input.depthMm} mm</span></div>
+      <div className="toolbar-context"><small>FAOL MODUL</small><b>›</b><strong>Pastki shkaf · {activeModule.name}</strong><span>{input.widthMm} × {input.heightMm} × {input.depthMm} mm</span></div>
       <div className="toolbar-units"><small>BIRLIK</small><b>MM</b><i /> 100%</div>
     </nav>
 
@@ -68,6 +109,7 @@ export default function App() {
           <div className="subheading">KORPUS MODULLARI</div>
           <button className="module-card active" onClick={() => setWidth(600)}><div className="module-art"><i /><i /><b /></div><span><strong>Pastki shkaf</strong><small>Universal korpus · 720 mm</small><em>● Ishlatish mumkin</em></span><mark>✓</mark></button>
           <button className="module-card" onClick={() => setWidth(800)}><div className="module-art wide"><i /><i /><b /></div><span><strong>Keng modul</strong><small>800 mm kenglikdagi korpus</small><em>● Shu qoida asosida</em></span></button>
+          <button className="add-module-card" onClick={addModule}>＋ Yana pastki shkaf qo‘shish</button>
           <div className="subheading later">KEYINGI MODULLAR</div>
           <div className="locked"><b>▦</b><span><strong>Yuqori shkaf</strong><small>Ishlab chiqilmoqda</small></span><em>SOON</em></div>
           <div className="locked"><b>⌑</b><span><strong>Burchak moduli</strong><small>Ishlab chiqilmoqda</small></span><em>SOON</em></div>
@@ -76,9 +118,13 @@ export default function App() {
         </div> : <div className="left-content">
           <div className="panel-title"><div><small>STRUKTURA</small><h2>Loyiha daraxti</h2></div><em>01</em></div>
           <div className="tree-root">▰ <strong>Oshxona loyihasi</strong></div>
-          <div className="tree-node">▣ <span><strong>Korpus 01</strong><small>Pastki shkaf</small></span><em>01</em></div>
-          {result.ok && result.parts.map(p => <button key={p.id} className={selectedPart === p.id ? "tree-part chosen" : "tree-part"} onClick={() => setSelectedPart(p.id)}>└ {p.label}</button>)}
-          <div className="tree-total"><span>JAMI KOMPONENTLAR</span><strong>{result.ok ? result.parts.length : 0}</strong></div>
+          <div className="module-tree-actions"><button onClick={addModule}>＋ Modul qo‘shish</button><button onClick={arrangeModules}>Snap / tekislash</button></div>
+          {modules.map(module => <div key={module.id} className={activeModuleId===module.id ? "assembly-node active" : "assembly-node"}>
+            <button className="assembly-select" onClick={() => setActiveModuleId(module.id)}>▣ <span><strong>{module.name}</strong><small>X: {module.x} · Z: {module.z} mm</small></span></button>
+            <div className="assembly-controls"><button title="Chapga" onClick={() => handleModuleMove(module.id,module.x-input.widthMm-2,module.z)}>←</button><button title="O‘ngga" onClick={() => handleModuleMove(module.id,module.x+input.widthMm+2,module.z)}>→</button><button title="O‘chirish" disabled={modules.length<=1} onClick={() => removeModule(module.id)}>×</button></div>
+          </div>)}
+          {result.ok && result.parts.map(p => <button key={p.id} className={selectedPart===activeModuleId+":"+p.id ? "tree-part chosen" : "tree-part"} onClick={() => setSelectedPart(activeModuleId+":"+p.id)}>└ {p.label}</button>)}
+          <div className="tree-total"><span>MODULLAR / DETALLAR</span><strong>{modules.length} / {assemblyParts.length}</strong></div>
         </div>}
       </aside>
 
@@ -89,12 +135,12 @@ export default function App() {
           <div className="view-hint">SUDRANG · AYLANDIRING · YAQINLASHTIRING</div>
         </div>
         <div className="canvas-wrap">
-          {result.ok ? <CadViewport parts={result.parts} cabinetSize={result.envelopeMm} viewPreset={view} finishColor={finish.color} selectedPartId={selectedPart} /> : <div className="canvas-error"><strong>Modelni qurib bo‘lmadi</strong>{result.diagnostics.map((d, i) => <p key={d.code + i}>{d.message}</p>)}</div>}
+          {result.ok ? <CadViewport parts={result.parts} modules={modules} cabinetSize={{ width: assemblyWidth, height: result.envelopeMm.height, depth: assemblyDepth }} viewPreset={view} finishColor={finish.color} selectedPartId={selectedPart} onModuleMove={handleModuleMove} /> : <div className="canvas-error"><strong>Modelni qurib bo‘lmadi</strong>{result.diagnostics.map((d, i) => <p key={d.code + i}>{d.message}</p>)}</div>}
           <div className="canvas-label"><b>MODEL 01</b><span>BASE CARCASS / 001</span></div>
           <div className="canvas-corner">WORLD SPACE · MM</div>
           <div className="canvas-live"><i /> REALTIME VIEWPORT</div>
         </div>
-        <div className="viewport-foot"><div><span><i className="swatch board" /> Korpus plitasi</span><span><i className="swatch back" /> Orqa devor</span><span><i className="swatch selected" /> Tanlangan detal</span></div><strong>{input.widthMm} × {input.heightMm} × {input.depthMm} mm</strong></div>
+        <div className="viewport-foot"><div><span><i className="swatch board" /> Korpus plitasi</span><span><i className="swatch back" /> Orqa devor</span><span><i className="swatch selected" /> Tanlangan detal</span></div><strong>{modules.length} modul · {assemblyWidth} × {input.heightMm} × {assemblyDepth} mm</strong></div>
       </section>
 
       <aside className="right-panel">
@@ -131,11 +177,11 @@ export default function App() {
     </section>
 
     <section className="bottom-panel">
-      <div className="bottom-head"><div className="bottom-tabs"><button className={bottomTab === "parts" ? "active" : ""} onClick={() => setBottomTab("parts")}>▤ Detallar ro‘yxati <em>{result.ok ? result.parts.length : 0}</em></button><button className={bottomTab === "summary" ? "active" : ""} onClick={() => setBottomTab("summary")}>▦ Hisobot</button></div><small>AVTOMATIK HISOBLANGAN · KESISH O‘LCHAMLARI MM DA</small></div>
-      {bottomTab === "parts" ? result.ok ? <div className="parts-scroll"><table><thead><tr><th>№</th><th>DETAL ID</th><th>NOMI</th><th>UZUNLIK</th><th>ENI</th><th>QALINLIK</th><th>X / Y / Z JOYLASHUVI</th></tr></thead><tbody>{result.parts.map((p, i) => <tr key={p.id} className={selectedPart === p.id ? "selected-row" : ""} onClick={() => setSelectedPart(p.id)}><td>{String(i + 1).padStart(2, "0")}</td><td className="part-id">{p.id}</td><td>{p.label}</td><td>{p.cutSizeMm.height}</td><td>{p.cutSizeMm.width}</td><td>{p.cutSizeMm.thickness}</td><td className="muted">{p.positionMm.x} / {p.positionMm.y} / {p.positionMm.z}</td></tr>)}</tbody></table></div> : <div className="empty-table">Detal ro‘yxati uchun avval o‘lchamlarni to‘g‘rilang.</div> :
-        <div className="summary-grid"><div><small>DETALLAR SONI</small><strong>{result.ok ? result.totals.partCount : "—"}</strong></div><div><small>PLITA YUZASI</small><strong>{result.ok ? result.totals.panelAreaM2.toFixed(3) + " m²" : "—"}</strong></div><div><small>PLITA HAJMI</small><strong>{result.ok ? result.totals.panelVolumeM3.toFixed(4) + " m³" : "—"}</strong></div><div><small>YON PANELLAR</small><strong>{counts.side ?? "—"}</strong></div><div><small>GORIZONTAL PANELLAR</small><strong>{counts.horizontal ?? "—"}</strong></div><div><small>TOKCHALAR</small><strong>{counts.shelf ?? "—"}</strong></div></div>}
+      <div className="bottom-head"><div className="bottom-tabs"><button className={bottomTab === "parts" ? "active" : ""} onClick={() => setBottomTab("parts")}>▤ Detallar ro‘yxati <em>{result.ok ? result.parts.length : 0}</em></button><button className={bottomTab === "summary" ? "active" : ""} onClick={() => setBottomTab("summary")}>▦ Hisobot</button></div><small>{modules.length} MODUL · AVTOMATIK HISOBLANGAN · KESISH O‘LCHAMLARI MM DA</small></div>
+      {bottomTab === "parts" ? result.ok ? <div className="parts-scroll"><table><thead><tr><th>№</th><th>DETAL ID</th><th>NOMI</th><th>UZUNLIK</th><th>ENI</th><th>QALINLIK</th><th>X / Y / Z JOYLASHUVI</th></tr></thead><tbody>{assemblyParts.map((p, i) => <tr key={p.id} className={selectedPart === p.id ? "selected-row" : ""} onClick={() => setSelectedPart(p.id)}><td>{String(i + 1).padStart(2, "0")}</td><td className="part-id">{p.id}</td><td>{p.label}</td><td>{p.cutSizeMm.height}</td><td>{p.cutSizeMm.width}</td><td>{p.cutSizeMm.thickness}</td><td className="muted">{p.positionMm.x} / {p.positionMm.y} / {p.positionMm.z}</td></tr>)}</tbody></table></div> : <div className="empty-table">Detal ro‘yxati uchun avval o‘lchamlarni to‘g‘rilang.</div> :
+        <div className="summary-grid"><div><small>DETALLAR SONI</small><strong>{result.ok ? result.totals.partCount * modules.length : "—"}</strong></div><div><small>PLITA YUZASI</small><strong>{result.ok ? (result.totals.panelAreaM2 * modules.length).toFixed(3) + " m²" : "—"}</strong></div><div><small>PLITA HAJMI</small><strong>{result.ok ? (result.totals.panelVolumeM3 * modules.length).toFixed(4) + " m³" : "—"}</strong></div><div><small>YON PANELLAR</small><strong>{counts.side ?? "—"}</strong></div><div><small>GORIZONTAL PANELLAR</small><strong>{counts.horizontal ?? "—"}</strong></div><div><small>TOKCHALAR</small><strong>{counts.shelf ?? "—"}</strong></div></div>}
     </section>
 
-    <footer className="statusbar"><div><i /> CABIX ENGINE <b>0.1.0</b><span /> Konstruksiya qoidalari faol</div><div>WORLD · MM <span /> {result.ok ? result.parts.length : 0} PARTS</div></footer>
+    <footer className="statusbar"><div><i /> CABIX ENGINE <b>0.1.0</b><span /> Konstruksiya qoidalari faol</div><div>WORLD · MM <span /> {assemblyParts.length} PARTS</div></footer>
   </main>;
 }

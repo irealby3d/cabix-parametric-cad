@@ -217,3 +217,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
   .parts-scroll table { min-width:670px; }.summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); padding:10px; }
   .statusbar { padding:0 8px; font-size:6px; }.statusbar div { gap:5px; }
 }
+
+.module-tree-actions{display:flex;gap:6px;margin:0 0 10px}
+.module-tree-actions button,.add-module-card{min-height:29px;padding:0 8px;border:1px solid #35515c;border-radius:4px;background:#142832;color:#a9dce4;font-size:8px}
+.module-tree-actions button:hover,.add-module-card:hover{border-color:#6bb9c8;background:#1a3540}
+.module-tree-actions button:last-child{color:#a6b5bc;background:#111e27;border-color:#34434c}
+.assembly-node{display:flex;align-items:center;gap:5px;min-height:44px;margin:5px 0;padding:4px 5px;border:1px solid #293a43;border-radius:4px;background:#121f28}
+.assembly-node.active{border-color:#4f8f9e;background:#18313a}
+.assembly-select{flex:1;min-width:0;display:flex;align-items:center;gap:7px;padding:3px;border:0;background:transparent;color:#9bcbd4;text-align:left}
+.assembly-select span{display:flex;flex-direction:column;gap:3px;min-width:0}
+.assembly-select strong{color:#d4e2e7;font-size:8px}
+.assembly-select small{color:#8299a4;font-size:7px}
+.assembly-controls{display:flex;gap:2px}
+.assembly-controls button{width:21px;height:22px;padding:0;border:1px solid #344751;border-radius:3px;background:#0d1820;color:#a6c1ca;font-size:10px}
+.assembly-controls button:hover{border-color:#65a9b8;color:#d8f4f6}
+.assembly-controls button:disabled{opacity:.25;cursor:not-allowed}
+.add-module-card{width:100%;margin:4px 0 12px;text-align:left}
+.cad-canvas{cursor:grab;touch-action:none}
+.cad-canvas:active{cursor:grabbing}
+@media(max-width:540px){.module-tree-actions{flex-wrap:wrap}.assembly-controls button{width:24px;height:25px}}
