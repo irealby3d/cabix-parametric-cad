@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   core:
-    name: Core tests and typecheck
+    name: Tests and typecheck
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -30,8 +30,8 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      - name: Run core tests
-        run: pnpm --filter @cabix/core test
+      - name: Run all package tests
+        run: pnpm test
 
-      - name: Typecheck core
-        run: pnpm --filter @cabix/core typecheck
+      - name: Typecheck all packages
+        run: pnpm typecheck

@@ -5,6 +5,7 @@ import {
 } from "./schema.js";
 
 export interface Point3Mm { x: number; y: number; z: number; }
+export interface Size3Mm { x: number; y: number; z: number; }
 export interface PanelDimensionsMm { width: number; height: number; thickness: number; }
 export type CabinetPartKind = "side" | "horizontal" | "back" | "shelf";
 
@@ -13,7 +14,11 @@ export interface CabinetPart {
   kind: CabinetPartKind;
   label: string;
   quantity: 1;
+  /** Manufacturing cut dimensions in the panel plane. */
   cutSizeMm: PanelDimensionsMm;
+  /** Axis-aligned solid dimensions in the assembled model. */
+  sizeMm: Size3Mm;
+  /** Lower-front-left origin in the assembled cabinet. */
   positionMm: Point3Mm;
 }
 
@@ -86,26 +91,31 @@ export function buildBaseCabinet(input: BaseCabinetInput): BuildBaseCabinetResul
     {
       id: "side-left", kind: "side", label: "Left side", quantity: 1,
       cutSizeMm: { width: depthMm, height: heightMm, thickness: boardThicknessMm },
+      sizeMm: { x: boardThicknessMm, y: heightMm, z: depthMm },
       positionMm: { x: 0, y: 0, z: 0 },
     },
     {
       id: "side-right", kind: "side", label: "Right side", quantity: 1,
       cutSizeMm: { width: depthMm, height: heightMm, thickness: boardThicknessMm },
+      sizeMm: { x: boardThicknessMm, y: heightMm, z: depthMm },
       positionMm: { x: widthMm - boardThicknessMm, y: 0, z: 0 },
     },
     {
       id: "bottom", kind: "horizontal", label: "Bottom panel", quantity: 1,
       cutSizeMm: { width: innerWidth, height: usableDepth, thickness: boardThicknessMm },
+      sizeMm: { x: innerWidth, y: boardThicknessMm, z: usableDepth },
       positionMm: { x: boardThicknessMm, y: 0, z: 0 },
     },
     {
       id: "top", kind: "horizontal", label: "Top panel", quantity: 1,
       cutSizeMm: { width: innerWidth, height: usableDepth, thickness: boardThicknessMm },
+      sizeMm: { x: innerWidth, y: boardThicknessMm, z: usableDepth },
       positionMm: { x: boardThicknessMm, y: heightMm - boardThicknessMm, z: 0 },
     },
     {
       id: "back", kind: "back", label: "Back panel", quantity: 1,
       cutSizeMm: { width: innerWidth, height: innerHeight, thickness: backThicknessMm },
+      sizeMm: { x: innerWidth, y: innerHeight, z: backThicknessMm },
       positionMm: { x: boardThicknessMm, y: boardThicknessMm, z: usableDepth },
     },
   ];
@@ -121,6 +131,7 @@ export function buildBaseCabinet(input: BaseCabinetInput): BuildBaseCabinetResul
         label: "Shelf " + (index + 1),
         quantity: 1,
         cutSizeMm: { width: innerWidth, height: usableDepth, thickness: boardThicknessMm },
+        sizeMm: { x: innerWidth, y: boardThicknessMm, z: usableDepth },
         positionMm: { x: boardThicknessMm, y, z: 0 },
       });
     }

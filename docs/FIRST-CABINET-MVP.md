@@ -40,18 +40,18 @@ For N shelves, clear gap = (H - 2T - N*T) / (N + 1). A negative value returns SH
 
 ## Example: 600 × 720 × 560 mm, 18 mm carcass, 3 mm back
 
-| Part | Quantity | Cut size (mm) |
-|---|---:|---:|
-| Side | 2 | 560 × 720 × 18 |
-| Top | 1 | 564 × 557 × 18 |
-| Bottom | 1 | 564 × 557 × 18 |
-| Back | 1 | 564 × 684 × 3 |
-| Shelf (optional) | 0+ | 564 × 557 × 18 |
+| Part | Quantity | Cut size (mm) | Solid size X × Y × Z (mm) |
+|---|---:|---:|---:|
+| Side | 2 | 560 × 720 × 18 | 18 × 720 × 560 |
+| Top | 1 | 564 × 557 × 18 | 564 × 18 × 557 |
+| Bottom | 1 | 564 × 557 × 18 | 564 × 18 × 557 |
+| Back | 1 | 564 × 684 × 3 | 564 × 684 × 3 |
+| Shelf (optional) | 0+ | 564 × 557 × 18 | 564 × 18 × 557 |
 
-## Coordinates
+## Coordinates and geometry
 
-Origin is the outside front-left-bottom corner. X increases left-to-right, Y bottom-to-top and Z front-to-rear. Each part reports its lower-front-left assembled origin.
+Origin is the outside front-left-bottom corner. X increases left-to-right, Y bottom-to-top and Z front-to-rear. Each part reports its lower-front-left assembled origin, panel cut dimensions and axis-aligned solid size. The separate geometry package provides AABB creation and positive-volume overlap checks; face contact is not treated as a collision.
 
 ## Acceptance tests
 
-Tests cover expected panel sizes, shelf position, invalid input, impossible shelf stacks, deterministic output and defaults. Geometry changes require regression-test updates and a rule-set version change.
+Tests cover expected panel sizes, axis-aligned solid sizes, shelf position, invalid input, impossible shelf stacks, deterministic output and defaults. Geometry tests cover AABB construction, face contact, positive overlap, tolerance and invalid box sizes. Geometry changes require regression-test updates and a rule-set version change where cabinet output changes.

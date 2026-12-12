@@ -18,6 +18,19 @@ describe("buildBaseCabinet", () => {
       .toEqual({ width: 564, height: 557, thickness: 18 });
     expect(result.parts.find((part) => part.id === "back")?.cutSizeMm)
       .toEqual({ width: 564, height: 684, thickness: 3 });
+    expect(result.parts.find((part) => part.id === "side-right")?.positionMm.x).toBe(582);
+  });
+
+  it("provides axis-aligned solid sizes for the 3D viewport", () => {
+    const result = buildBaseCabinet(standardCabinet);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.parts.find((part) => part.id === "side-left")?.sizeMm)
+      .toEqual({ x: 18, y: 720, z: 560 });
+    expect(result.parts.find((part) => part.id === "bottom")?.sizeMm)
+      .toEqual({ x: 564, y: 18, z: 557 });
+    expect(result.parts.find((part) => part.id === "back")?.sizeMm)
+      .toEqual({ x: 564, y: 684, z: 3 });
   });
 
   it("places an internal shelf at the equal-clearance position", () => {

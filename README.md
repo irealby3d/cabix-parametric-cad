@@ -14,16 +14,20 @@ Build a deterministic, testable furniture-design engine that generates cabinet g
 - Invalid configurations return structured diagnostics; do not silently distort designs.
 - Manufacturing data is a first-class domain concern.
 
-## Implemented first slice
+## Implemented first slices
 
-The core includes a base-cabinet carcass generator (base-carcass-001), dimensional validation, panel cut sizes, assembled positions, optional equally spaced shelves and unit tests. Construction assumptions and exclusions are documented in [First cabinet MVP](docs/FIRST-CABINET-MVP.md).
+The core includes a base-cabinet carcass generator (base-carcass-001), dimensional validation, panel cut sizes, assembled positions, axis-aligned solid sizes, optional equally spaced shelves and regression tests.
+
+The geometry package includes axis-aligned bounding-box construction, intersection-volume calculation and positive-volume overlap checks. Face-to-face panel contact is allowed and is not treated as a collision.
+
+See [First cabinet MVP](docs/FIRST-CABINET-MVP.md) for the construction assumptions and exclusions.
 
 ## Repository layout
 
 - packages/core: domain model and first executable rule set
+- packages/geometry: axis-aligned geometry primitives and overlap checks
 - apps/web: browser-based parametric editor (planned)
 - apps/api: application API (planned)
-- packages/geometry: geometry primitives and transforms (planned)
 - packages/constraints: dimension and layout constraints (planned)
 - packages/furniture: cabinet and furniture rules (in progress)
 - packages/hardware: fittings and drilling patterns (planned)
@@ -37,9 +41,9 @@ The core includes a base-cabinet carcass generator (base-carcass-001), dimension
 Node.js LTS and pnpm are expected. From the repository root:
 
     pnpm install
-    pnpm --filter @cabix/core test
-    pnpm --filter @cabix/core typecheck
+    pnpm test
+    pnpm typecheck
 
 ## Status
 
-The first domain-engine slice is committed as source and tests. Run the commands above in a local checkout or CI to verify the code against the selected Node.js/pnpm environment. The frontend, API, manufacturing integrations and CNC exporters are not implemented yet.
+The first domain-engine and geometry slices are committed as source and tests. CI runs the test and typecheck commands on pushes and pull requests. Frontend, API, manufacturing integrations and CNC exporters are not implemented yet.

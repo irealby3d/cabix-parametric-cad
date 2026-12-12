@@ -12,6 +12,7 @@ export {
   type Diagnostic,
   type PanelDimensionsMm,
   type Point3Mm,
+  type Size3Mm,
 } from "./base-cabinet.js";
 
 export {
