@@ -6,44 +6,41 @@ Private engineering workspace for a parametric furniture CAD/CAM platform.
 
 Build a deterministic, testable furniture-design engine that generates cabinet geometry, parts, hardware placements and manufacturing outputs from editable parameters. The 3D editor is a client of the engine, not the source of business rules.
 
-## Engineering principles
+## Implemented
 
-- Millimetres are canonical. Convert units only at import/export or rendering boundaries.
-- Identical inputs and rule-set versions must produce identical output.
-- Geometry and furniture rules remain independent of UI and persistence.
-- Invalid configurations return structured diagnostics; do not silently distort designs.
-- Manufacturing data is a first-class domain concern.
+- Base-cabinet parametric generator with input validation, carcass panel dimensions, assembled positions, 3D solid sizes and optional equal-clearance shelves.
+- Geometry primitives for axis-aligned bounding boxes and positive-volume overlap checks.
+- Browser-based parametric preview using React, Vite and Three.js. Change dimensions and shelf count to update the 3D assembly and cut list.
+- GitHub Actions CI for package tests, TypeScript checks and web production build.
 
-## Implemented first slices
+## Workspace
 
-The core includes a base-cabinet carcass generator (base-carcass-001), dimensional validation, panel cut sizes, assembled positions, axis-aligned solid sizes, optional equally spaced shelves and regression tests.
-
-The geometry package includes axis-aligned bounding-box construction, intersection-volume calculation and positive-volume overlap checks. Face-to-face panel contact is allowed and is not treated as a collision.
-
-See [First cabinet MVP](docs/FIRST-CABINET-MVP.md) for the construction assumptions and exclusions.
-
-## Repository layout
-
-- packages/core: domain model and first executable rule set
-- packages/geometry: axis-aligned geometry primitives and overlap checks
-- apps/web: browser-based parametric editor (planned)
-- apps/api: application API (planned)
+- apps/web: parametric cabinet editor and Three.js viewport
+- packages/core: domain model and base-cabinet rule set
+- packages/geometry: AABB and overlap primitives
 - packages/constraints: dimension and layout constraints (planned)
-- packages/furniture: cabinet and furniture rules (in progress)
+- packages/furniture: wider cabinet/furniture rule catalog (in progress)
 - packages/hardware: fittings and drilling patterns (planned)
 - packages/materials: boards, thicknesses and edge materials (planned)
-- packages/manufacturing: part lists and CNC-oriented output (planned)
+- packages/manufacturing: cut lists, edge-banding and CNC export (planned)
 - services/nesting: sheet nesting optimizer (planned)
 - docs: architecture and domain specifications
 
-## Development
+## Run locally
 
-Node.js LTS and pnpm are expected. From the repository root:
+Requires Node.js 22+ and pnpm 10+.
 
     pnpm install
+    pnpm --filter @cabix/web dev
+
+The development server prints its local URL (normally http://localhost:5173).
+
+## Validate
+
     pnpm test
     pnpm typecheck
+    pnpm --filter @cabix/web build
 
-## Status
+## Engineering notes
 
-The first domain-engine and geometry slices are committed as source and tests. CI runs the test and typecheck commands on pushes and pull requests. Frontend, API, manufacturing integrations and CNC exporters are not implemented yet.
+All domain dimensions use millimetres. Current base-carcass-001 rules are documented in [First cabinet MVP](docs/FIRST-CABINET-MVP.md). Fronts, drawers, hardware, joints, edge-banding, CNC exports, API and persistence are not implemented yet.
