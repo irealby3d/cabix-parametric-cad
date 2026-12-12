@@ -253,3 +253,5 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .import-panel-detail strong{color:#bde6eb;font-size:9px}
 .import-panel-detail span{color:#91a6af;font-size:8px;line-height:1.45;overflow-wrap:anywhere}
 @media(max-width:540px){.import-button{display:inline-flex}.import-panel-list button{min-height:38px}}
+
+@media(max-width:850px){.actions .btn.import-button{display:inline-flex!important}}
