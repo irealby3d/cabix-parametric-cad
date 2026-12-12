@@ -1,252 +1,141 @@
 import { useMemo, useState } from "react";
-import {
-  buildBaseCabinet,
-  type BaseCabinetInput,
-} from "@cabix/core";
+import { buildBaseCabinet, type BaseCabinetInput } from "@cabix/core";
 import CadViewport from "./CadViewport";
 
-const initialInput: BaseCabinetInput = {
-  widthMm: 600,
-  heightMm: 720,
-  depthMm: 560,
-  boardThicknessMm: 18,
-  backThicknessMm: 3,
-  shelfCount: 1,
-};
+const initial: BaseCabinetInput = { widthMm: 600, heightMm: 720, depthMm: 560, boardThicknessMm: 18, backThicknessMm: 3, shelfCount: 1 };
+const STORE = "cabix.editor.project.v1";
+type Key = "widthMm" | "heightMm" | "depthMm" | "boardThicknessMm" | "backThicknessMm";
+type View = "iso" | "front" | "top";
+const finishes = [
+  { id: "oak", name: "Tabiiy eman", code: "N-01", color: "#c7a77f" },
+  { id: "white", name: "Mat oq", code: "W-02", color: "#d7d9d6" },
+  { id: "graphite", name: "Grafit", code: "G-03", color: "#59636d" },
+  { id: "walnut", name: "Yong‘oq", code: "O-04", color: "#89664b" },
+];
 
-type DimensionKey = "widthMm" | "heightMm" | "depthMm" | "boardThicknessMm" | "backThicknessMm";
-
-function NumberField({
-  label,
-  value,
-  min,
-  max,
-  suffix = "mm",
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  suffix?: string;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <label className="field">
-      <span>{label}</span>
-      <div className="number-input">
-        <input
-          type="number"
-          min={min}
-          max={max}
-          step="1"
-          value={value}
-          onChange={(event) => onChange(event.currentTarget.valueAsNumber)}
-        />
-        <small>{suffix}</small>
-      </div>
-    </label>
-  );
+function Glyph({ children }: { children: string }) {
+  return <span className="glyph" aria-hidden="true">{children}</span>;
+}
+function Field({ label, value, min, max, change }: { label: string; value: number; min: number; max: number; change: (n: number) => void }) {
+  return <label className="field"><span>{label}</span><div className="field-input"><input type="number" min={min} max={max} value={value} onChange={e => { const n = e.currentTarget.valueAsNumber; if (Number.isFinite(n)) change(n); }} /><small>mm</small></div></label>;
 }
 
 export default function App() {
-  const [input, setInput] = useState<BaseCabinetInput>(initialInput);
-
-  const result = useMemo(
-    () => buildBaseCabinet(input),
-    [
-      input.widthMm,
-      input.heightMm,
-      input.depthMm,
-      input.boardThicknessMm,
-      input.backThicknessMm,
-      input.shelfCount,
-    ],
-  );
-
-  const updateDimension = (key: DimensionKey, value: number) => {
-    setInput((current) => ({ ...current, [key]: value }));
+  const [input, setInput] = useState<BaseCabinetInput>(initial);
+  const [finishId, setFinishId] = useState("oak");
+  const [view, setView] = useState<View>("iso");
+  const [leftTab, setLeftTab] = useState<"library" | "project">("library");
+  const [bottomTab, setBottomTab] = useState<"parts" | "summary">("parts");
+  const [selectedPart, setSelectedPart] = useState<string | null>(null);
+  const [status, setStatus] = useState("O‘zgarishlar saqlanmagan");
+  const result = useMemo(() => buildBaseCabinet(input), [input.widthMm, input.heightMm, input.depthMm, input.boardThicknessMm, input.backThicknessMm, input.shelfCount]);
+  const finish = finishes.find(f => f.id === finishId) ?? finishes[0];
+  const change = (key: Key, value: number) => { setInput(v => ({ ...v, [key]: value })); setStatus("Saqlanmagan o‘zgarishlar"); };
+  const setWidth = (width: number) => change("widthMm", width);
+  const save = () => {
+    try {
+      localStorage.setItem(STORE, JSON.stringify({ format: "cabix-project", version: 1, name: "Oshxona loyihasi", updatedAt: new Date().toISOString(), module: "base-carcass-001", input, finishId }));
+      setStatus("Brauzerda saqlandi");
+    } catch { setStatus("Saqlash imkonsiz — brauzer xotirasini tekshiring"); }
   };
+  const exportJson = () => {
+    const payload = { format: "cabix-project", version: 1, name: "Oshxona loyihasi", exportedAt: new Date().toISOString(), module: "base-carcass-001", input, finish, parts: result.ok ? result.parts : [] };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = "cabix-oshxona-loyihasi.json"; a.click(); URL.revokeObjectURL(url);
+  };
+  const counts = result.ok ? result.parts.reduce<Record<string, number>>((acc, p) => { acc[p.kind] = (acc[p.kind] ?? 0) + 1; return acc; }, {}) : {};
 
-  const reset = () => setInput(initialInput);
+  return <main className="cad-app">
+    <header className="topbar">
+      <div className="brand"><div className="brand-mark">C</div><div><strong>CABIX</strong><small>FURNITURE WORKSPACE</small></div><i className="header-divider" /><div className="project"><small>LOYIHA</small><strong>Oshxona loyihasi <span>⌄</span></strong></div></div>
+      <div className="top-status"><i /> Parametrik dvigatel faol <b /> <span>{status}</span></div>
+      <div className="actions"><button className="btn ghost" onClick={() => { setInput(initial); setFinishId("oak"); setSelectedPart(null); setStatus("Saqlanmagan o‘zgarishlar"); }}>Qayta tiklash</button><button className="btn ghost" onClick={exportJson}><Glyph>⇩</Glyph> JSON eksport</button><button className="btn primary" onClick={save}><Glyph>▣</Glyph> Saqlash</button></div>
+    </header>
 
-  return (
-    <main className="app-shell">
-      <header className="topbar">
-        <div className="brand">
-          <div className="brand-mark">C</div>
-          <div>
-            <strong>CABIX</strong>
-            <span>PARAMETRIC STUDIO</span>
-          </div>
-        </div>
-        <div className="topbar-right">
-          <span className="status-dot" />
-          <span>LOCAL ENGINE</span>
-          <span className="version-tag">CORE 0.1.0</span>
-        </div>
-      </header>
+    <nav className="toolbar">
+      <div className="tool-group"><button className="tool active"><Glyph>↖</Glyph> Tanlash</button><button className="tool"><Glyph>⌗</Glyph> O‘lchov</button><button className="tool"><Glyph>◉</Glyph> Ko‘rinish</button></div>
+      <div className="toolbar-context"><small>FAOL MODUL</small><b>›</b><strong>Pastki shkaf · Korpus 01</strong><span>{input.widthMm} × {input.heightMm} × {input.depthMm} mm</span></div>
+      <div className="toolbar-units"><small>BIRLIK</small><b>MM</b><i /> 100%</div>
+    </nav>
 
-      <section className="intro">
-        <div>
-          <p className="eyebrow">FURNITURE CAD / CAM</p>
-          <h1>Parametric cabinet builder</h1>
-          <p className="intro-copy">
-            Change the cabinet dimensions. The carcass geometry and cut list recalculate instantly.
-          </p>
+    <section className="workspace">
+      <aside className="left-panel">
+        <div className="left-tabs"><button className={leftTab === "library" ? "active" : ""} onClick={() => setLeftTab("library")}><Glyph>▦</Glyph> Kutubxona</button><button className={leftTab === "project" ? "active" : ""} onClick={() => setLeftTab("project")}><Glyph>▱</Glyph> Loyiha</button></div>
+        {leftTab === "library" ? <div className="left-content">
+          <div className="panel-title"><div><small>MODULLAR</small><h2>Modul kutubxonasi</h2></div><em>01 / 04</em></div>
+          <div className="search"><Glyph>⌕</Glyph><input placeholder="Modul qidirish..." /><kbd>⌘ K</kbd></div>
+          <div className="subheading">KORPUS MODULLARI</div>
+          <button className="module-card active" onClick={() => setWidth(600)}><div className="module-art"><i /><i /><b /></div><span><strong>Pastki shkaf</strong><small>Universal korpus · 720 mm</small><em>● Ishlatish mumkin</em></span><mark>✓</mark></button>
+          <button className="module-card" onClick={() => setWidth(800)}><div className="module-art wide"><i /><i /><b /></div><span><strong>Keng modul</strong><small>800 mm kenglikdagi korpus</small><em>● Shu qoida asosida</em></span></button>
+          <div className="subheading later">KEYINGI MODULLAR</div>
+          <div className="locked"><b>▦</b><span><strong>Yuqori shkaf</strong><small>Ishlab chiqilmoqda</small></span><em>SOON</em></div>
+          <div className="locked"><b>⌑</b><span><strong>Burchak moduli</strong><small>Ishlab chiqilmoqda</small></span><em>SOON</em></div>
+          <div className="locked"><b>▤</b><span><strong>Penal / Kolonna</strong><small>Ishlab chiqilmoqda</small></span><em>SOON</em></div>
+          <div className="info-note"><b>i</b><span>Hozir universal korpus generatori faol. Boshqa modul turlari alohida konstruksiya qoidalari bilan qo‘shiladi.</span></div>
+        </div> : <div className="left-content">
+          <div className="panel-title"><div><small>STRUKTURA</small><h2>Loyiha daraxti</h2></div><em>01</em></div>
+          <div className="tree-root">▰ <strong>Oshxona loyihasi</strong></div>
+          <div className="tree-node">▣ <span><strong>Korpus 01</strong><small>Pastki shkaf</small></span><em>01</em></div>
+          {result.ok && result.parts.map(p => <button key={p.id} className={selectedPart === p.id ? "tree-part chosen" : "tree-part"} onClick={() => setSelectedPart(p.id)}>└ {p.label}</button>)}
+          <div className="tree-total"><span>JAMI KOMPONENTLAR</span><strong>{result.ok ? result.parts.length : 0}</strong></div>
+        </div>}
+      </aside>
+
+      <section className="viewport-panel">
+        <div className="viewport-head">
+          <div className="view-heading"><i /><span><strong>3D ish maydoni</strong><small>Parametrik ko‘rinish</small></span></div>
+          <div className="view-switch"><button className={view === "iso" ? "active" : ""} onClick={() => setView("iso")}>3D</button><button className={view === "front" ? "active" : ""} onClick={() => setView("front")}>Old</button><button className={view === "top" ? "active" : ""} onClick={() => setView("top")}>Tepa</button></div>
+          <div className="view-hint">SUDRANG · AYLANDIRING · YAQINLASHTIRING</div>
         </div>
-        <button className="reset-button" type="button" onClick={reset}>Reset parameters</button>
+        <div className="canvas-wrap">
+          {result.ok ? <CadViewport parts={result.parts} cabinetSize={result.envelopeMm} viewPreset={view} finishColor={finish.color} selectedPartId={selectedPart} /> : <div className="canvas-error"><strong>Modelni qurib bo‘lmadi</strong>{result.diagnostics.map((d, i) => <p key={d.code + i}>{d.message}</p>)}</div>}
+          <div className="canvas-label"><b>MODEL 01</b><span>BASE CARCASS / 001</span></div>
+          <div className="canvas-corner">WORLD SPACE · MM</div>
+          <div className="canvas-live"><i /> REALTIME VIEWPORT</div>
+        </div>
+        <div className="viewport-foot"><div><span><i className="swatch board" /> Korpus plitasi</span><span><i className="swatch back" /> Orqa devor</span><span><i className="swatch selected" /> Tanlangan detal</span></div><strong>{input.widthMm} × {input.heightMm} × {input.depthMm} mm</strong></div>
       </section>
 
-      <section className="workspace">
-        <aside className="panel controls-panel">
-          <div className="panel-heading">
-            <div>
-              <p className="eyebrow">01 / PARAMETERS</p>
-              <h2>Cabinet dimensions</h2>
+      <aside className="right-panel">
+        <div className="inspector-head"><div><small>INSPEKTOR</small><h2>Xususiyatlar</h2></div><span>⚙</span></div>
+        <div className="inspector-scroll">
+          <section className="inspector-section">
+            <div className="section-title"><b>◈</b><strong>Modul parametrlari</strong><em>01</em></div>
+            <div className="object-row"><div className="object-art"><i /><i /><b /></div><span><strong>Pastki shkaf</strong><small>Parametrik korpus</small></span></div>
+            <div className="field-grid">
+              <Field label="Eni (W)" value={input.widthMm} min={200} max={2400} change={n => change("widthMm", n)} />
+              <Field label="Balandligi (H)" value={input.heightMm} min={200} max={2400} change={n => change("heightMm", n)} />
+              <Field label="Chuqurligi (D)" value={input.depthMm} min={200} max={1200} change={n => change("depthMm", n)} />
             </div>
-            <span className="edit-indicator">LIVE</span>
-          </div>
-
-          <div className="field-grid">
-            <NumberField label="Width" value={input.widthMm} min={200} max={2400}
-              onChange={(value) => updateDimension("widthMm", value)} />
-            <NumberField label="Height" value={input.heightMm} min={200} max={2400}
-              onChange={(value) => updateDimension("heightMm", value)} />
-            <NumberField label="Depth" value={input.depthMm} min={200} max={1200}
-              onChange={(value) => updateDimension("depthMm", value)} />
-            <NumberField label="Board thickness" value={input.boardThicknessMm} min={12} max={30}
-              onChange={(value) => updateDimension("boardThicknessMm", value)} />
-            <NumberField label="Back thickness" value={input.backThicknessMm ?? 3} min={3} max={12}
-              onChange={(value) => updateDimension("backThicknessMm", value)} />
-            <label className="field">
-              <span>Internal shelves</span>
-              <div className="number-input">
-                <input
-                  type="number"
-                  min={0}
-                  max={12}
-                  step="1"
-                  value={input.shelfCount ?? 0}
-                  onChange={(event) => setInput((current) => ({
-                    ...current,
-                    shelfCount: event.currentTarget.valueAsNumber,
-                  }))}
-                />
-                <small>pcs</small>
-              </div>
-            </label>
-          </div>
-
-          <div className="rule-note">
-            <span className="note-icon">i</span>
-            <p>
-              Rule set <strong>base-carcass-001</strong>. Side panels run full height;
-              top and bottom fit between the sides. The rear panel fits inside the carcass.
-            </p>
-          </div>
-
-          {result.ok ? (
-            <div className="metrics">
-              <div>
-                <span>PARTS</span>
-                <strong>{result.totals.partCount}</strong>
-              </div>
-              <div>
-                <span>PANEL AREA</span>
-                <strong>{result.totals.panelAreaM2.toFixed(3)} <small>m²</small></strong>
-              </div>
-              <div>
-                <span>PANEL VOLUME</span>
-                <strong>{result.totals.panelVolumeM3.toFixed(4)} <small>m³</small></strong>
-              </div>
+            <div className="presets"><small>TEZKOR EN</small>{[450, 600, 800].map(w => <button className={input.widthMm === w ? "active" : ""} key={w} onClick={() => setWidth(w)}>{w}</button>)}</div>
+          </section>
+          <section className="inspector-section">
+            <div className="section-title"><b>◫</b><strong>Material va qalinlik</strong><em>02</em></div>
+            <label className="select-label">Korpus materiali<select value={finishId} onChange={e => { setFinishId(e.target.value); setStatus("Saqlanmagan o‘zgarishlar"); }}>{finishes.map(f => <option key={f.id} value={f.id}>{f.name} · {f.code}</option>)}</select></label>
+            <div className="swatches">{finishes.map(f => <button key={f.id} title={f.name} aria-label={f.name} className={finishId === f.id ? "active" : ""} style={{ background: f.color }} onClick={() => { setFinishId(f.id); setStatus("Saqlanmagan o‘zgarishlar"); }} />)}<span>{finish.name}</span></div>
+            <div className="field-grid">
+              <Field label="Plita qalinligi" value={input.boardThicknessMm} min={12} max={30} change={n => change("boardThicknessMm", n)} />
+              <Field label="Orqa devor" value={input.backThicknessMm ?? 3} min={3} max={12} change={n => change("backThicknessMm", n)} />
             </div>
-          ) : (
-            <div className="error-box">
-              <strong>Cannot build this configuration</strong>
-              {result.diagnostics.map((diagnostic, index) => (
-                <p key={diagnostic.code + index}>
-                  {diagnostic.code}: {diagnostic.message}
-                </p>
-              ))}
-            </div>
-          )}
-        </aside>
-
-        <section className="panel viewport-panel">
-          <div className="panel-heading viewport-heading">
-            <div>
-              <p className="eyebrow">02 / 3D MODEL</p>
-              <h2>Assembly preview</h2>
-            </div>
-            <span className="viewport-hint">DRAG TO ORBIT · SCROLL TO ZOOM</span>
-          </div>
-          {result.ok ? (
-            <>
-              <CadViewport parts={result.parts} cabinetSize={result.envelopeMm} />
-              <div className="viewport-footer">
-                <span><i className="legend-swatch carcass" /> CARCASS</span>
-                <span><i className="legend-swatch back" /> BACK PANEL</span>
-                <span className="dimension-readout">
-                  {result.envelopeMm.width} × {result.envelopeMm.height} × {result.envelopeMm.depth} mm
-                </span>
-              </div>
-            </>
-          ) : (
-            <div className="empty-viewport">
-              <div className="empty-icon">!</div>
-              <strong>3D model unavailable</strong>
-              <span>Fix the dimension errors to regenerate the assembly.</span>
-            </div>
-          )}
-        </section>
-      </section>
-
-      <section className="panel cutlist-panel">
-        <div className="panel-heading">
-          <div>
-            <p className="eyebrow">03 / MANUFACTURING</p>
-            <h2>Part schedule</h2>
-          </div>
-          <span className="schedule-count">{result.ok ? result.parts.length : 0} COMPONENTS</span>
+          </section>
+          <section className="inspector-section">
+            <div className="section-title"><b>⌗</b><strong>Ichki tuzilma</strong><em>03</em></div>
+            <div className="shelf-row"><span><strong>Tokchalar soni</strong><small>Ichki gorizontal detallar</small></span><div className="stepper"><button onClick={() => { setInput(v => ({ ...v, shelfCount: Math.max(0, (v.shelfCount ?? 0) - 1) })); setStatus("Saqlanmagan o‘zgarishlar"); }}>−</button><b>{input.shelfCount ?? 0}</b><button onClick={() => { setInput(v => ({ ...v, shelfCount: Math.min(12, (v.shelfCount ?? 0) + 1) })); setStatus("Saqlanmagan o‘zgarishlar"); }}>+</button></div></div>
+            <div className="rule-note"><b>✓</b><span><strong>base-carcass-001</strong><small>Yon panellar to‘liq balandlikda. Yuqori va pastki panellar yonlar orasida joylashadi.</small></span></div>
+          </section>
+          {selectedPart && <div className="selected-detail"><small>TANLANGAN DETAL</small><strong>{selectedPart}</strong><button onClick={() => setSelectedPart(null)}>Tanlovni bekor qilish</button></div>}
         </div>
+        <div className="inspector-status"><span><i /> LIVE PARAMETRIC</span><b>MM</b></div>
+      </aside>
+    </section>
 
-        {result.ok ? (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>PART ID</th>
-                  <th>DESCRIPTION</th>
-                  <th>CUT SIZE (W × H × T)</th>
-                  <th>POSITION (X, Y, Z)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {result.parts.map((part) => (
-                  <tr key={part.id}>
-                    <td className="part-id">{part.id}</td>
-                    <td>{part.label}</td>
-                    <td className="numeric">
-                      {part.cutSizeMm.width} × {part.cutSizeMm.height} × {part.cutSizeMm.thickness}
-                    </td>
-                    <td className="numeric muted">
-                      {part.positionMm.x}, {part.positionMm.y}, {part.positionMm.z}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <div className="table-empty">A valid cabinet configuration is required to generate parts.</div>
-        )}
-      </section>
+    <section className="bottom-panel">
+      <div className="bottom-head"><div className="bottom-tabs"><button className={bottomTab === "parts" ? "active" : ""} onClick={() => setBottomTab("parts")}>▤ Detallar ro‘yxati <em>{result.ok ? result.parts.length : 0}</em></button><button className={bottomTab === "summary" ? "active" : ""} onClick={() => setBottomTab("summary")}>▦ Hisobot</button></div><small>AVTOMATIK HISOBLANGAN · KESISH O‘LCHAMLARI MM DA</small></div>
+      {bottomTab === "parts" ? result.ok ? <div className="parts-scroll"><table><thead><tr><th>№</th><th>DETAL ID</th><th>NOMI</th><th>UZUNLIK</th><th>ENI</th><th>QALINLIK</th><th>X / Y / Z JOYLASHUVI</th></tr></thead><tbody>{result.parts.map((p, i) => <tr key={p.id} className={selectedPart === p.id ? "selected-row" : ""} onClick={() => setSelectedPart(p.id)}><td>{String(i + 1).padStart(2, "0")}</td><td className="part-id">{p.id}</td><td>{p.label}</td><td>{p.cutSizeMm.height}</td><td>{p.cutSizeMm.width}</td><td>{p.cutSizeMm.thickness}</td><td className="muted">{p.positionMm.x} / {p.positionMm.y} / {p.positionMm.z}</td></tr>)}</tbody></table></div> : <div className="empty-table">Detal ro‘yxati uchun avval o‘lchamlarni to‘g‘rilang.</div> :
+        <div className="summary-grid"><div><small>DETALLAR SONI</small><strong>{result.ok ? result.totals.partCount : "—"}</strong></div><div><small>PLITA YUZASI</small><strong>{result.ok ? result.totals.panelAreaM2.toFixed(3) + " m²" : "—"}</strong></div><div><small>PLITA HAJMI</small><strong>{result.ok ? result.totals.panelVolumeM3.toFixed(4) + " m³" : "—"}</strong></div><div><small>YON PANELLAR</small><strong>{counts.side ?? "—"}</strong></div><div><small>GORIZONTAL PANELLAR</small><strong>{counts.horizontal ?? "—"}</strong></div><div><small>TOKCHALAR</small><strong>{counts.shelf ?? "—"}</strong></div></div>}
+    </section>
 
-      <footer className="app-footer">
-        <span>CABIX PARAMETRIC CAD</span>
-        <span>ALL DIMENSIONS IN MILLIMETRES · RULE SET BASE-CARCASS-001</span>
-      </footer>
-    </main>
-  );
+    <footer className="statusbar"><div><i /> CABIX ENGINE <b>0.1.0</b><span /> Konstruksiya qoidalari faol</div><div>WORLD · MM <span /> {result.ok ? result.parts.length : 0} PARTS</div></footer>
+  </main>;
 }
